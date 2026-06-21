@@ -20,7 +20,7 @@
     <section class="hand" aria-label="Your hand">
       <div id="slots" class="slots"></div>
       <div class="hand-actions">
-        <button id="scanBtn" class="btn btn-camera" type="button">📷 Scan card</button>
+        <button id="scanBtn" class="btn btn-camera" type="button">📷 Scan 5 cards</button>
         <button id="clearBtn" class="btn btn-ghost" type="button">Clear</button>
       </div>
     </section>
@@ -34,21 +34,27 @@
       <div id="ranks" class="ranks"></div>
       <p class="hint">A=1 · J/Q/K=10 · <strong>3 and 6 are interchangeable</strong> (the app squeezes the best value for you).</p>
     </section>
+
+    <!-- House rules: extra-win hands, opt-in per table -->
+    <section class="rules-section" aria-label="House rules">
+      <h2 class="section-title">House rules — extra wins (tick what your table pays)</h2>
+      <div id="rules" class="rules-list"></div>
+    </section>
   </main>
 
-  <!-- Live camera scanner -->
+  <!-- Live camera scanner (reads all 5 cards at once) -->
   <div id="cameraModal" class="modal" hidden>
     <div class="modal-inner">
       <div class="cam-wrap">
         <video id="cam" playsinline muted></video>
-        <div class="cam-guide"><span>Fit ONE card's corner here</span></div>
+        <div class="cam-guide5" aria-hidden="true">
+          <div class="col"></div><div class="col"></div><div class="col"></div><div class="col"></div><div class="col"></div>
+          <span class="cam-hint">Lay all 5 cards in a row — one per column, rank in the top corner</span>
+        </div>
       </div>
-      <div class="cam-readout">
-        <span class="cam-label">Reading:</span>
-        <span id="camGuess" class="cam-guess">—</span>
-      </div>
+      <div id="camGuesses" class="cam-readout5" aria-live="polite"></div>
       <div class="cam-actions">
-        <button id="camAdd" class="btn btn-camera" type="button" disabled>＋ Add this card</button>
+        <button id="camUse" class="btn btn-camera" type="button" disabled>Use these cards</button>
         <button id="camClose" class="btn btn-ghost" type="button">Close</button>
       </div>
       <p id="camNote" class="cam-note"></p>
