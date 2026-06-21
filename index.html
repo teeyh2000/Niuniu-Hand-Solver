@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0f5132" />
+  <title>鬥牛 Helper — Best Hand Finder</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐂</text></svg>" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>🐂 鬥牛 Helper</h1>
+    <p class="tagline">Pick or scan your 5 cards — see your best hand instantly.</p>
+  </header>
+
+  <main>
+    <!-- The 5-card hand -->
+    <section class="hand" aria-label="Your hand">
+      <div id="slots" class="slots"></div>
+      <div class="hand-actions">
+        <button id="scanBtn" class="btn btn-camera" type="button">📷 Scan card</button>
+        <button id="clearBtn" class="btn btn-ghost" type="button">Clear</button>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="result" class="result" aria-live="polite"></section>
+
+    <!-- Manual rank picker -->
+    <section class="picker" aria-label="Pick a card">
+      <h2 class="section-title">Tap to add a card</h2>
+      <div id="ranks" class="ranks"></div>
+      <p class="hint">A=1 · J/Q/K=10 · <strong>3 and 6 are interchangeable</strong> (the app squeezes the best value for you).</p>
+    </section>
+  </main>
+
+  <!-- Live camera scanner -->
+  <div id="cameraModal" class="modal" hidden>
+    <div class="modal-inner">
+      <div class="cam-wrap">
+        <video id="cam" playsinline muted></video>
+        <div class="cam-guide"><span>Fit ONE card's corner here</span></div>
+      </div>
+      <div class="cam-readout">
+        <span class="cam-label">Reading:</span>
+        <span id="camGuess" class="cam-guess">—</span>
+      </div>
+      <div class="cam-actions">
+        <button id="camAdd" class="btn btn-camera" type="button" disabled>＋ Add this card</button>
+        <button id="camClose" class="btn btn-ghost" type="button">Close</button>
+      </div>
+      <p id="camNote" class="cam-note"></p>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    Works fully offline · no account · no data leaves your phone.
+  </footer>
+
+  <!-- On-device OCR (no server / no API). If it fails to load, manual entry still works. -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

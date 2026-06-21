@@ -1,0 +1,11 @@
+# Deployment artifact (for Cloudflare direct upload only)
+cloudflare-deploy.zip
+
+# Dependencies (none committed; dev-only)
+node_modules/
+
+# OS / editor junk
+.DS_Store
+Thumbs.db
+*.log
+.vscode/

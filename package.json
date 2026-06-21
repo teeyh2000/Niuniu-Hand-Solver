@@ -1,0 +1,10 @@
+{
+  "name": "douniu-helper",
+  "version": "0.1.0",
+  "description": "鬥牛 (Niu Niu) hand helper - reads your 5 cards and shows your maximum hand",
+  "type": "module",
+  "scripts": {
+    "test": "node test.mjs",
+    "serve": "npx --yes serve ."
+  }
+}
