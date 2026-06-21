@@ -162,9 +162,15 @@ main { max-width: 520px; margin: 0 auto; padding: 8px 14px 24px; }
   border-radius: 8px;
 }
 .cam-guide5 .col {
-  flex: 1; border: 2px solid rgba(255,255,255,.85);
+  flex: 1; border: 2px solid rgba(255,255,255,.85); position: relative;
 }
 .cam-guide5 .col:not(:first-child) { border-left: none; }
+/* gold read-zone: where the rank corner must sit (matches grabCorner() in camera.js) */
+.cam-guide5 .col::before {
+  content: ''; position: absolute; top: 0; left: 0;
+  width: 60%; height: 42%;
+  border: 2px solid var(--gold); background: rgba(245,158,11,.14);
+}
 .cam-hint {
   position: absolute; left: 50%; bottom: -28px; transform: translateX(-50%);
   white-space: nowrap; background: rgba(0,0,0,.6); color: #fff;

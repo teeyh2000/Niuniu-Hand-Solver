@@ -1,9 +1,12 @@
 // ============================================================================
 // Real-time camera card reader — reads ALL 5 cards in a row at once.
-// Runs 100% on-device using Tesseract.js (loaded from a CDN as window.Tesseract).
-// No server, no API. The user lays the 5 cards in a row under 5 guide columns;
-// each column is OCR'd for its rank. Best-effort — the user confirms before it
-// fills the hand, and manual tap entry is always available as backup.
+// 100% on-device via Tesseract.js (window.Tesseract). No server, no API.
+//
+// Accuracy tactics (OCR is weak on cards, so we stack the deck in our favour):
+//   1. Read ONLY the rank corner of each column, not the whole noisy card.
+//   2. Binarise the crop to clean black-on-white before OCR.
+//   3. Vote across many frames per column and show the most frequent read.
+// The user confirms before it fills the hand; manual tap entry is the backup.
 // ============================================================================
 
 const SLOTS = 5;
@@ -17,15 +20,28 @@ const noteEl = document.getElementById('camNote');
 
 let stream = null;
 let worker = null;
-let running = false;       // scan loop active
-let busy = false;         // an OCR pass is in flight
-let guesses = new Array(SLOTS).fill(null);
+let running = false;
+let busy = false;
+let votes = [];            // votes[i] = Map(rank -> count)
 let onResultCallback = null;
+
+const work = document.createElement('canvas');
+const wctx = work.getContext('2d', { willReadFrequently: true });
+
+function freshVotes() { return Array.from({ length: SLOTS }, () => new Map()); }
+
+function topVote(i) {
+  let best = null, bestN = 0;
+  for (const [rank, n] of votes[i]) if (n > bestN) { best = rank; bestN = n; }
+  return best;
+}
 
 // Turn raw OCR text into a single card rank, or null.
 function parseRank(text) {
-  const s = (text || '').toUpperCase().replace(/[^0-9AKQJ]/g, '');
+  let s = (text || '').toUpperCase().replace(/[^0-9AKQJTILO]/g, '');
+  s = s.replace(/I/g, '1').replace(/L/g, '1').replace(/O/g, '0'); // common confusions
   if (!s) return null;
+  if (s.includes('T')) return '10';           // T = ten
   if (s.includes('0')) return '10';           // only "10" contains a 0
   for (const ch of s) {
     if ('AKQJ'.includes(ch)) return ch;
@@ -40,63 +56,71 @@ async function ensureWorker() {
   if (!window.Tesseract) return null;
   worker = await window.Tesseract.createWorker('eng');
   await worker.setParameters({
-    tessedit_char_whitelist: '0123456789AKQJakqj',
-    tessedit_pageseg_mode: '6', // a uniform block of text
+    tessedit_char_whitelist: '0123456789AKQJ',
+    tessedit_pageseg_mode: '7', // single text line
   });
   return worker;
 }
 
-// Build the 5 live result chips.
 function renderChips() {
   guessesEl.innerHTML = '';
+  let found = 0;
   for (let i = 0; i < SLOTS; i++) {
+    const rank = topVote(i);
+    if (rank) found++;
     const chip = document.createElement('div');
-    chip.className = 'cam-chip' + (guesses[i] ? ' got' : '');
-    chip.textContent = guesses[i] || '–';
+    chip.className = 'cam-chip' + (rank ? ' got' : '');
+    chip.textContent = rank || '–';
     guessesEl.appendChild(chip);
   }
-  const found = guesses.filter(Boolean).length;
   useBtn.disabled = found === 0;
   useBtn.textContent = found === SLOTS ? 'Use these 5 cards'
     : found > 0 ? `Use ${found} card${found === 1 ? '' : 's'}`
     : 'Use these cards';
 }
 
-// Crop the guide band into 5 column canvases (matches .cam-guide5: 94% × 56%).
-function grabColumns() {
+// Crop the rank corner of column i and binarise it. Matches the gold read-zone
+// in the guide overlay (top 42% height, left 60% width of each column).
+function grabCorner(i) {
   const vw = video.videoWidth, vh = video.videoHeight;
   if (!vw || !vh) return null;
   const bandW = vw * 0.94, bandH = vh * 0.56;
   const bx = (vw - bandW) / 2, by = (vh - bandH) / 2;
   const colW = bandW / SLOTS;
-  const margin = colW * 0.08;       // trim edges so neighbours don't bleed in
-  const cols = [];
-  for (let i = 0; i < SLOTS; i++) {
-    const sx = bx + i * colW + margin;
-    const cw = colW - margin * 2;
-    const scale = Math.max(1, 200 / cw);
-    const c = document.createElement('canvas');
-    c.width = Math.round(cw * scale);
-    c.height = Math.round(bandH * scale);
-    c.getContext('2d').drawImage(video, sx, by, cw, bandH, 0, 0, c.width, c.height);
-    cols.push(c);
+  const sx = bx + i * colW;
+  const cw = colW * 0.60, ch = bandH * 0.42;
+
+  const scale = Math.max(1, 130 / ch);
+  work.width = Math.round(cw * scale);
+  work.height = Math.round(ch * scale);
+  wctx.drawImage(video, sx, by, cw, ch, 0, 0, work.width, work.height);
+
+  // Grayscale + fixed-threshold binarise (dark ink -> black, paper -> white).
+  const img = wctx.getImageData(0, 0, work.width, work.height);
+  const d = img.data;
+  for (let p = 0; p < d.length; p += 4) {
+    const g = 0.299 * d[p] + 0.587 * d[p + 1] + 0.114 * d[p + 2];
+    const v = g < 150 ? 0 : 255;   // red & black ranks both fall below 150
+    d[p] = d[p + 1] = d[p + 2] = v;
   }
-  return cols;
+  wctx.putImageData(img, 0, 0);
+  return work;
 }
 
 async function scanPass() {
   if (!running) return;
   if (busy || !worker) { schedule(); return; }
-  const cols = grabColumns();
-  if (!cols) { schedule(); return; }
+  if (!video.videoWidth) { schedule(); return; }
   busy = true;
   try {
     for (let i = 0; i < SLOTS; i++) {
-      const { data } = await worker.recognize(cols[i]);
+      const crop = grabCorner(i);
+      if (!crop) continue;
+      const { data } = await worker.recognize(crop);
       const rank = parseRank(data.text);
-      if (rank) guesses[i] = rank;   // keep last good read; don't wipe on a blank frame
-      renderChips();
+      if (rank) votes[i].set(rank, (votes[i].get(rank) || 0) + 1);
     }
+    renderChips();
   } catch {
     /* ignore a failed pass */
   } finally {
@@ -105,13 +129,11 @@ async function scanPass() {
   }
 }
 
-function schedule() {
-  if (running) setTimeout(scanPass, 600);
-}
+function schedule() { if (running) setTimeout(scanPass, 450); }
 
 export async function openCamera(onResult) {
   onResultCallback = onResult;
-  guesses = new Array(SLOTS).fill(null);
+  votes = freshVotes();
   renderChips();
   noteEl.textContent = '';
   modal.hidden = false;
@@ -133,7 +155,7 @@ export async function openCamera(onResult) {
     noteEl.textContent = 'Live reading is unavailable here — please close and use the tap buttons below.';
     return;
   }
-  noteEl.textContent = 'Spread the 5 cards in a row, one per box. Tap “Use” when the reads look right — you can fix any card afterwards.';
+  noteEl.textContent = 'Put each card’s RANK corner inside its gold box. Hold steady — the reads settle as it watches. Fix any wrong card after.';
   running = true;
   schedule();
 }
@@ -146,7 +168,8 @@ function stopCamera() {
 }
 
 useBtn.addEventListener('click', () => {
-  const ranks = guesses.filter(Boolean);
+  const ranks = [];
+  for (let i = 0; i < SLOTS; i++) { const r = topVote(i); if (r) ranks.push(r); }
   stopCamera();
   if (onResultCallback) onResultCallback(ranks);
 });
