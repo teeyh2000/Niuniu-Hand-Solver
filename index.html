@@ -47,10 +47,7 @@
     <div class="modal-inner">
       <div class="cam-wrap">
         <video id="cam" playsinline muted></video>
-        <div class="cam-guide5" aria-hidden="true">
-          <div class="col"></div><div class="col"></div><div class="col"></div><div class="col"></div><div class="col"></div>
-          <span class="cam-hint">Lay all 5 cards in a row — one per column, rank in the top corner</span>
-        </div>
+        <canvas id="camOverlay" class="cam-overlay"></canvas>
       </div>
       <div id="camGuesses" class="cam-readout5" aria-live="polite"></div>
       <div class="cam-actions">
@@ -65,8 +62,9 @@
     Works fully offline · no account · no data leaves your phone.
   </footer>
 
-  <!-- On-device OCR (no server / no API). If it fails to load, manual entry still works. -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
+  <!-- On-device ML runtime (no server / no API). Model lives in this repo (./model/cards.onnx).
+       If the runtime or model isn't available, manual entry still works. -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.27.0/dist/ort.min.js" defer></script>
   <script type="module" src="app.js"></script>
 </body>
 </html>

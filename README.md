@@ -53,6 +53,39 @@ npm run serve      # uses npx serve
 
 Then open the printed URL on your phone/desktop. The **camera needs HTTPS or localhost**.
 
+## Camera model setup
+
+The camera uses an on-device **YOLOv8 playing-card detector** (via onnxruntime-web).
+The model runs 100% in the browser — nothing is sent to a server — but you have to
+produce the model file once, because no permissively-licensed pre-built `.onnx` exists.
+
+**Easiest path — Google Colab (no local install):** open [colab.research.google.com](https://colab.research.google.com),
+new notebook, run this one cell:
+
+```python
+!pip -q install ultralytics huggingface_hub
+from huggingface_hub import hf_hub_download
+from ultralytics import YOLO
+
+pt = hf_hub_download("mustafakemal0146/playing-cards-yolov8",
+                     "playing_cards_model_0_playing-cards-colab.pt")
+m = YOLO(pt)
+print(m.names)                       # <-- verify the 52-class order
+m.export(format="onnx", opset=12, imgsz=640)
+from google.colab import files
+import glob; files.download(glob.glob("**/*.onnx", recursive=True)[0])
+```
+
+Then:
+1. Rename the downloaded file to **`cards.onnx`** and put it at **`model/cards.onnx`**.
+2. **Verify the class order**: compare the `print(m.names)` output to `LABELS` in
+   [`detector.js`](detector.js). If it differs, paste the correct order into `LABELS`.
+   (If the model isn't 640-input, also set `INPUT` in `detector.js`.)
+3. Commit `model/cards.onnx` and push — GitHub Pages will serve it.
+
+**License note:** YOLOv8-derived models are AGPL-3.0; publicly deploying one means
+your app source should be public too. This repo already is, so you're covered.
+
 ## Deploy (free, gives you a shareable link)
 
 Pick any static host — no build step:
@@ -72,16 +105,20 @@ npm test
 
 | File | Purpose |
 |------|---------|
-| `solver.js` | The rules engine (finds the best hand, handles 3↔6). Pure, tested. |
+| `solver.js` | The rules engine (finds the best hand, handles 3↔6 + extra-win specials). Pure, tested. |
 | `test.mjs` | Engine test suite. |
 | `index.html` / `styles.css` | The mobile-first UI. |
-| `app.js` | Card entry + result display. |
-| `camera.js` | Live on-device OCR scanner. |
+| `app.js` | Card entry, house-rule toggles, result display. |
+| `detector.js` | On-device YOLOv8 card detector (onnxruntime-web). |
+| `camera.js` | Live camera loop + detection overlay. |
+| `model/cards.onnx` | The detection model (you generate it — see above). |
 | `manifest.webmanifest` / `icon.svg` | Installable PWA bits. |
 
 ## Notes & limits
 
-- The camera reader is **best-effort** (no trained ML model, to keep it dependency-free).
-  If a card is misread, just tap the correct rank — the result updates instantly.
-- For full offline use, the Tesseract.js script can later be bundled instead of loaded
-  from the CDN.
+- The camera needs `model/cards.onnx` (see **Camera model setup**). Until it's added,
+  the camera shows "model not installed" and you use manual tap entry — which is instant
+  and 100% correct regardless.
+- A misread card is one tap to fix on the main screen.
+- Only the ML **runtime** loads from a CDN; the model and all inference stay on-device.
+  For full offline use, onnxruntime-web can be bundled instead of CDN-loaded.

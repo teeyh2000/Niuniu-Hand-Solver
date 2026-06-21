@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(curl -s \"https://api.github.com/repos/PD-Mera/Playing-Cards-Detection/git/trees/master?recursive=1\")",
+      "Bash(curl -s \"https://api.github.com/repos/PD-Mera/Playing-Cards-Detection\")",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:www.kaggle.com)"
+    ]
+  }
+}
